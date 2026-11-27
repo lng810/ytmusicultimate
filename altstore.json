@@ -1,0 +1,17 @@
+{
+  "name": "My YTMusicUltimate",
+  "identifier": "com.lng810.ytmusicultimate",
+  "subtitle": "Automated YTMusicUltimate builds",
+  "apps": [
+    {
+      "name": "YouTube Music",
+      "bundleIdentifier": "com.google.ios.youtubemusic",
+      "developerName": "lng810",
+      "subtitle": "YTMusicUltimate",
+      "localizedDescription": "YouTube Music tweaked with YTMusicUltimate.",
+      "iconURL": "https://raw.githubusercontent.com/dayanch96/YTMusicUltimate/main/layout/Library/Application%20Support/YTMusicUltimate.bundle/icon.png",
+      "tintColor": "#FF0000",
+      "versions": []
+    }
+  ]
+}
