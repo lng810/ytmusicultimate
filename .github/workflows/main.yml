@@ -105,13 +105,63 @@ jobs:
       - name: Inject tweak into provided IPA
         run: cyan -i ytm.ipa -o YTMusicUltimate.ipa -uwsf ytmult.deb -n "${{ inputs.display_name }}" -b ${{ inputs.bundle_id }} 
 
+      - name: Extract IPA metadata
+        id: meta
+        run: |
+          PLIST_PATH=$(unzip -Z1 YTMusicUltimate.ipa | grep -E '^Payload/[^/]+\.app/Info\.plist$' | head -n 1)
+          VERSION=$(unzip -p YTMusicUltimate.ipa "$PLIST_PATH" | plutil -extract CFBundleShortVersionString raw -)
+          SIZE=$(stat -f%z YTMusicUltimate.ipa)
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "size=$SIZE" >> $GITHUB_OUTPUT
+          echo "tag=v${VERSION}-b${{ github.run_number }}" >> $GITHUB_OUTPUT
+
       - name: Create Release
         uses: softprops/action-gh-release@v2.5.0
         with:
-          name: YTMusicUltimate (${{ github.run_number }})
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: YTMusicUltimate ${{ steps.meta.outputs.version }} (${{ github.run_number }})
           files: YTMusicUltimate.ipa
-          draft: true
+          draft: false
 
-      - name: Output Release URL
+      - name: Update altstore.json
+        env:
+          IPA_VERSION: ${{ steps.meta.outputs.version }}
+          IPA_SIZE: ${{ steps.meta.outputs.size }}
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
+          BUNDLE_ID: ${{ inputs.bundle_id }}
         run: |
-          echo "::notice::Release available at: https://github.com/${{ github.repository }}/releases"
+          cd main
+          python3 - << 'EOF'
+          import json, os
+          from datetime import datetime, timezone
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          tag = os.environ["RELEASE_TAG"]
+          version = os.environ["IPA_VERSION"]
+          size = int(os.environ["IPA_SIZE"])
+          bundle_id = os.environ["BUNDLE_ID"]
+
+          with open("altstore.json", "r") as f:
+              data = json.load(f)
+
+          new_entry = {
+              "version": version,
+              "date": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+              "localizedDescription": f"Build {tag}",
+              "downloadURL": f"https://github.com/{repo}/releases/download/{tag}/YTMusicUltimate.ipa",
+              "size": size,
+          }
+
+          app = data["apps"][0]
+          app["bundleIdentifier"] = bundle_id
+          app.setdefault("versions", []).insert(0, new_entry)
+
+          with open("altstore.json", "w") as f:
+              json.dump(data, f, indent=2)
+          EOF
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add altstore.json
+          git commit -m "Update altstore.json for ${{ steps.meta.outputs.tag }}"
+          git push
